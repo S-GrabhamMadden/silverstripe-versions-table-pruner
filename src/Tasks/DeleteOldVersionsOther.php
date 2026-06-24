@@ -10,7 +10,9 @@ use SilverStripe\ORM\DB;
 class DeleteOldVersionsOther extends BuildTask
 {
     protected $title = 'Cleanup old ChangeSet records';
+
     protected $description = 'Deletes old ChangeSet and orphaned ChangeSetItems.';
+
     private static $segment = 'delete-old-change-sets';
 
     public function run($request): void
@@ -21,6 +23,7 @@ class DeleteOldVersionsOther extends BuildTask
 
         DB::alteration_message('----------------------------------');
     }
+
     private function deleteOldChangeSets(): void
     {
         DB::alteration_message('Deleting ChangeSets older than 3 months', 'deleted');

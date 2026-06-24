@@ -134,29 +134,31 @@ class DeleteOldVersionsPage extends BuildTask
             $conditions = [];
 
             if ($from) {
-                $conditions[] = "LastEdited < DATE_SUB(NOW(), INTERVAL {$from})";
+                $conditions[] = sprintf('LastEdited < DATE_SUB(NOW(), INTERVAL %s)', $from);
             }
 
             if ($to) {
-                $conditions[] = "LastEdited >= DATE_SUB(NOW(), INTERVAL {$to})";
+                $conditions[] = sprintf('LastEdited >= DATE_SUB(NOW(), INTERVAL %s)', $to);
             }
 
             $where = implode(' AND ', $conditions) ?: null;
             $groupBy = $rule['GroupBy'];
 
-            DB::alteration_message("… Retention: {$label} (GroupBy: {$groupBy})", 'created');
+            DB::alteration_message(sprintf('… Retention: %s (GroupBy: %s)', $label, $groupBy), 'created');
             if (! $where) {
                 DB::alteration_message("… …  - No conditions, applying to all records", 'created');
                 continue;
             } else {
-                DB::alteration_message("… …  - Conditions: {$where}", 'created');
+                DB::alteration_message('… …  - Conditions: ' . $where, 'created');
             }
+
             if (! $groupBy) {
                 DB::alteration_message("… …  - No GroupBy specified, skipping", 'created');
                 continue;
             } else {
-                DB::alteration_message("… …  - GroupBy: {$groupBy}", 'created');
+                DB::alteration_message('… …  - GroupBy: ' . $groupBy, 'created');
             }
+
             DB::query("
                 INSERT IGNORE INTO OldPageVersions (RecordID, Version)
                 SELECT RecordID, MAX(Version)
@@ -188,23 +190,24 @@ class DeleteOldVersionsPage extends BuildTask
             );
         }
     }
+
     private function addChangeKeepsForTable(string $table, array $fields, ?string $upTo): void
     {
         if (! $this->tableExists($table)) {
-            DB::alteration_message("… Skipping {$table}: does not exist", 'deleted');
+            DB::alteration_message(sprintf('… Skipping %s: does not exist', $table), 'deleted');
             return;
         }
 
         if ($fields === []) {
-            DB::alteration_message("… Skipping {$table}: no fields configured", 'deleted');
+            DB::alteration_message(sprintf('… Skipping %s: no fields configured', $table), 'deleted');
             return;
         }
 
-        DB::alteration_message("… Scanning {$table} for field changes: " . implode(', ', $fields), 'created');
+        DB::alteration_message(sprintf('… Scanning %s for field changes: ', $table) . implode(', ', $fields), 'created');
 
         // WHERE clause
         $where = $upTo
-            ? "WHERE stv.LastEdited >= DATE_SUB(NOW(), INTERVAL {$upTo})"
+            ? sprintf('WHERE stv.LastEdited >= DATE_SUB(NOW(), INTERVAL %s)', $upTo)
             : '';
 
         // Select LastEdited depending on table
@@ -258,13 +261,14 @@ class DeleteOldVersionsPage extends BuildTask
                 foreach ($fields as $field) {
                     $prev[$field] = $row[$field] ?? null;
                 }
+
                 continue;
             }
 
             $changed = false;
             foreach ($fields as $field) {
                 if (($row[$field] ?? null) !== ($prev[$field] ?? null)) {
-                    DB::alteration_message("… … Found change in {$id} for field {$field}", 'created');
+                    DB::alteration_message(sprintf('… … Found change in %d for field %s', $id, $field), 'created');
 
                     $changed = true;
                     break;
@@ -287,7 +291,7 @@ class DeleteOldVersionsPage extends BuildTask
 
     private function bufferAdd(array &$buffer, int &$bufferSize, int $recordId, int $version): void
     {
-        $buffer[] = "({$recordId}, {$version})";
+        $buffer[] = sprintf('(%d, %d)', $recordId, $version);
         $bufferSize++;
 
         if ($bufferSize >= 500) {
@@ -329,10 +333,11 @@ class DeleteOldVersionsPage extends BuildTask
                 continue;
             }
 
-            DB::alteration_message("Cleaning {$table}", 'deleted');
+            DB::alteration_message('Cleaning ' . $table, 'deleted');
 
             $this->deleteTableUsingKeyset($table);
         }
+
         DB::query('DROP TABLE IF EXISTS PageVersionsToDelete');
     }
 
@@ -368,12 +373,12 @@ class DeleteOldVersionsPage extends BuildTask
             SELECT COUNT(*) AS C FROM PageVersionsToDelete
         ")->value();
 
-        DB::alteration_message("Deletion keyset ready: {$count} rows", 'created');
+        DB::alteration_message(sprintf('Deletion keyset ready: %d rows', $count), 'created');
     }
 
     private function deleteTableUsingKeyset(string $table, int $batchSize = 500000): void
     {
-        DB::alteration_message("Cleaning {$table}…", 'deleted');
+        DB::alteration_message(sprintf('Cleaning %s…', $table), 'deleted');
 
         $total = 0;
 
@@ -395,13 +400,13 @@ class DeleteOldVersionsPage extends BuildTask
         $total += $deleted;
 
         DB::alteration_message(
-            "… {$deleted} removed (total {$total}) from {$table}",
+            sprintf('… %d removed (total %d) from %s', $deleted, $total, $table),
             'deleted'
         );
 
         usleep(20000);
 
-        DB::alteration_message("Finished {$table}: {$total} deleted", 'deleted');
+        DB::alteration_message(sprintf('Finished %s: %d deleted', $table, $total), 'deleted');
     }
 
 
@@ -412,7 +417,7 @@ class DeleteOldVersionsPage extends BuildTask
             return null;
         }
 
-        $table = "{$base}_Versions";
+        $table = $base . '_Versions';
 
         $exists = $this->tableExists($table);
 
@@ -421,7 +426,7 @@ class DeleteOldVersionsPage extends BuildTask
 
     private function tableExists(string $tableName): bool
     {
-        $exists = DB::query("SHOW TABLES LIKE '{$tableName}'")->value();
+        $exists = DB::query(sprintf("SHOW TABLES LIKE '%s'", $tableName))->value();
 
         return (bool) $exists;
     }
